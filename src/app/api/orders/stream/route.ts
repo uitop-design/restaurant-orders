@@ -46,6 +46,8 @@ export async function GET(req: Request) {
         send(`event: order\ndata: ${raw}\n\n`);
       });
 
+      req.signal.addEventListener('abort', close);
+
       try {
         await subscriber.subscribe(KEYS.ordersChannel);
       } catch (err) {
@@ -61,6 +63,7 @@ export async function GET(req: Request) {
     cancel() {
       closed = true;
       clearInterval(heartbeat);
+      subscriber.disconnect();
     },
   });
 
