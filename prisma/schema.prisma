@@ -1,0 +1,123 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum OrderStatus {
+  NEW
+  COOKING
+  READY
+  SERVED
+  CANCELLED
+}
+
+enum SelectionType {
+  SINGLE
+  MULTIPLE
+}
+
+model Category {
+  id       String     @id @default(cuid())
+  name     String
+  slug     String     @unique
+  position Int        @default(0)
+  items    MenuItem[]
+}
+
+model MenuItem {
+  id             String          @id @default(cuid())
+  categoryId     String
+  category       Category        @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  name           String
+  description    String          @default("")
+  priceCents     Int
+  available      Boolean         @default(true)
+  position       Int             @default(0)
+  modifierGroups ModifierGroup[]
+  orderItems     OrderItem[]
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+
+  @@index([categoryId, position])
+}
+
+model ModifierGroup {
+  id          String           @id @default(cuid())
+  menuItemId  String
+  menuItem    MenuItem         @relation(fields: [menuItemId], references: [id], onDelete: Cascade)
+  name        String
+  selection   SelectionType
+  required    Boolean          @default(false)
+  maxSelected Int?
+  position    Int              @default(0)
+  options     ModifierOption[]
+
+  @@index([menuItemId])
+}
+
+model ModifierOption {
+  id              String        @id @default(cuid())
+  groupId         String
+  group           ModifierGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  name            String
+  priceDeltaCents Int           @default(0)
+  isDefault       Boolean       @default(false)
+  position        Int           @default(0)
+
+  @@index([groupId])
+}
+
+model Order {
+  id            String      @id @default(cuid())
+  /// Local calendar day the order belongs to (YYYY-MM-DD), ticket numbers restart every day
+  serviceDate   String
+  ticketNumber  Int
+  tableNumber   Int
+  status        OrderStatus @default(NEW)
+  note          String?
+  subtotalCents Int
+  items         OrderItem[]
+  createdAt     DateTime    @default(now())
+  cookingAt     DateTime?
+  readyAt       DateTime?
+  servedAt      DateTime?
+  cancelledAt   DateTime?
+  updatedAt     DateTime    @updatedAt
+
+  @@unique([serviceDate, ticketNumber])
+  @@index([status, createdAt])
+  @@index([serviceDate])
+}
+
+model OrderItem {
+  id             String              @id @default(cuid())
+  orderId        String
+  order          Order               @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  menuItemId     String?
+  menuItem       MenuItem?           @relation(fields: [menuItemId], references: [id], onDelete: SetNull)
+  position       Int                 @default(0)
+  /// Name and prices are copied at order time so later menu edits do not change past orders
+  name           String
+  quantity       Int
+  unitPriceCents Int
+  lineTotalCents Int
+  modifiers      OrderItemModifier[]
+
+  @@index([orderId])
+  @@index([menuItemId])
+}
+
+model OrderItemModifier {
+  id              String    @id @default(cuid())
+  orderItemId     String
+  orderItem       OrderItem @relation(fields: [orderItemId], references: [id], onDelete: Cascade)
+  groupName       String
+  name            String
+  priceDeltaCents Int
+
+  @@index([orderItemId])
+}
