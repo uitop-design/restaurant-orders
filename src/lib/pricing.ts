@@ -19,12 +19,14 @@ export function priceLine(item: PricedMenuItem, optionIds: string[]): PricedLine
   const wanted = new Set(optionIds);
   const modifiers: OrderItemModifierView[] = [];
   let unitPriceCents = item.priceCents;
+  let matched = 0;
 
   const groups = [...item.modifierGroups].sort((a, b) => a.position - b.position);
   for (const group of groups) {
     const picked = group.options
       .filter((option) => wanted.has(option.id))
       .sort((a, b) => a.position - b.position);
+    matched += picked.length;
 
     if (group.required && picked.length === 0) {
       throw new ApiError(
@@ -49,6 +51,10 @@ export function priceLine(item: PricedMenuItem, optionIds: string[]): PricedLine
         priceDeltaCents: option.priceDeltaCents,
       });
     }
+  }
+
+  if (matched !== wanted.size) {
+    throw new ApiError(422, 'INVALID_OPTION', `Some options do not belong to ${item.name}`);
   }
 
   return { unitPriceCents, modifiers };
